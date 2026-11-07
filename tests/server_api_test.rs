@@ -167,3 +167,8 @@ async fn test_tree_and_notes_crud() {
 async fn test_server_package_name_and_standalone() {
     assert_eq!(env!("CARGO_PKG_NAME"), "mandu-server");
 }
+
+#[tokio::test]
+async fn test_package_name_helper() {
+    assert_eq!(mandu_server::package_name(), "mandu-server");
+}
