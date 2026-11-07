@@ -741,7 +741,7 @@ dependencies = [
 
 [[package]]
 name = "mandu-server"
-version = "0.1.0-dev.1"
+version = "0.1.0-dev.6+20261107.ce8e121"
 dependencies = [
  "axum",
  "chrono",

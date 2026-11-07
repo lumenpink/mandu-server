@@ -1,5 +1,5 @@
 use clap::Parser;
-use mandu_server::{create_app, AppState, ServerConfig};
+use mandu_server::{AppState, ServerConfig, create_app};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
