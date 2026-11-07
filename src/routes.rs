@@ -1,10 +1,10 @@
 use crate::state::AppState;
 use axum::{
+    Json, Router,
     extract::{Query, State},
     http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
-    Json, Router,
 };
 use mandu_core::preview::PreviewEngine;
 use serde::{Deserialize, Serialize};
@@ -288,3 +288,5 @@ async fn ai_extract_handler(
 
     Ok(Json(AiExtractResponse { summary, keywords }))
 }
+
+// Rotas da API REST do Mandu desacoplado
