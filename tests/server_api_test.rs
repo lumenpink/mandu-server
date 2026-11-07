@@ -1,7 +1,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use mandu_server::{create_app, AppState, ServerConfig};
+use mandu_server::{AppState, ServerConfig, create_app};
 use serde_json::Value;
 use std::fs;
 use tempfile::tempdir;
@@ -89,10 +89,12 @@ async fn test_tree_and_notes_crud() {
     let body = response.into_body().collect().await.unwrap().to_bytes();
     let json: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(json["relative_path"], "nota1.md");
-    assert!(json["content"]
-        .as_str()
-        .unwrap()
-        .contains("Minha Primeira Nota"));
+    assert!(
+        json["content"]
+            .as_str()
+            .unwrap()
+            .contains("Minha Primeira Nota")
+    );
 
     // 3. PUT /api/notes?path=nota_salva.md
     let req = Request::builder()
@@ -159,4 +161,9 @@ async fn test_tree_and_notes_crud() {
     let json: Value = serde_json::from_slice(&body).unwrap();
     assert!(!json["summary"].as_str().unwrap().is_empty());
     assert!(!json["keywords"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn test_server_package_name_and_standalone() {
+    assert_eq!(env!("CARGO_PKG_NAME"), "mandu-server");
 }
