@@ -51,3 +51,7 @@ Com a introdução das coleções Zotero/Tatupeba e do pipeline canônico Joaju 
 - `cargo fmt --check`: Aprovado com zero divergências.
 - `cargo clippy --all-targets -- -D warnings`: Aprovado sem nenhum alerta no servidor.
 - `cargo test --test server_api_test`: 8 testes aprovados cobrindo rotas CRUD, health, config, `/api/references`, `/api/pipeline/preprocess` e casos de mutação.
+
+## 5. Laudo de Fechamento (Fase 9)
+- **Status:** Concluído e aprovado.
+- **Resultado:** Implementadas as rotas `GET /api/references` com suporte a busca textual e filtros de coleções e `POST /api/pipeline/preprocess` aplicando a esteira canônica Joaju com `prepare_markdown_pipeline`. Indexação automática de referências integrada ao servidor.
