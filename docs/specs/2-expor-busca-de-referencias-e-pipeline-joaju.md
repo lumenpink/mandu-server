@@ -46,3 +46,8 @@ Com a introdução das coleções Zotero/Tatupeba e do pipeline canônico Joaju 
   Clientes sem suporte completo a WASM ou navegadores restritos podem delegar o pré-processamento pesado ao servidor centralizado.
 - **Normalização de coleções:**
   O parâmetro `collections` é processado tratando espaços em branco e vírgulas para evitar inconsistências em chamadas REST externas.
+
+## 4. Validação e Quality Gate (Fase 8)
+- `cargo fmt --check`: Aprovado com zero divergências.
+- `cargo clippy --all-targets -- -D warnings`: Aprovado sem nenhum alerta no servidor.
+- `cargo test --test server_api_test`: 8 testes aprovados cobrindo rotas CRUD, health, config, `/api/references`, `/api/pipeline/preprocess` e casos de mutação.
