@@ -172,3 +172,124 @@ async fn test_server_package_name_and_standalone() {
 async fn test_package_name_helper() {
     assert_eq!(mandu_server::package_name(), "mandu-server");
 }
+
+#[tokio::test]
+async fn test_references_endpoint_with_collection_filtering() {
+    let tmp = tempdir().unwrap();
+    let refs_dir = tmp.path().join("refs");
+    fs::create_dir_all(&refs_dir).unwrap();
+
+    let content1 = r#"---
+title: "Fisiologia Respiratória"
+citekey: silva2024
+year: 2024
+authors:
+  - "Silva, João"
+collections:
+  - "Tese Doutorado"
+---
+# Nota
+"#;
+    let content2 = r#"---
+title: "Algoritmos Distribuídos"
+citekey: santos2023
+year: 2023
+authors:
+  - "Santos, Carlos"
+collections:
+  - "Sistemas Distribuídos"
+---
+# Nota
+"#;
+    fs::write(refs_dir.join("silva2024.md"), content1).unwrap();
+    fs::write(refs_dir.join("santos2023.md"), content2).unwrap();
+
+    let config = ServerConfig {
+        vault_path: tmp.path().to_path_buf(),
+        ..Default::default()
+    };
+    let state = AppState::new(config);
+    let app = create_app(state);
+
+    // 1. GET /api/references (todas)
+    let req = Request::builder()
+        .uri("/api/references")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 2);
+
+    // 2. GET /api/references?collections=Tese%20Doutorado (filtrada)
+    let req = Request::builder()
+        .uri("/api/references?collections=Tese%20Doutorado")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 1);
+    assert_eq!(json[0]["citekey"], "silva2024");
+
+    // 3. GET /api/references?q=santos (busca textual)
+    let req = Request::builder()
+        .uri("/api/references?q=santos")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 1);
+    assert_eq!(json[0]["citekey"], "santos2023");
+}
+
+#[tokio::test]
+async fn test_pipeline_preprocess_endpoint() {
+    let tmp = tempdir().unwrap();
+    let refs_dir = tmp.path().join("refs");
+    fs::create_dir_all(&refs_dir).unwrap();
+    let ref_content = r#"---
+title: "Fisiologia Respiratória"
+citekey: silva2024
+year: 2024
+authors:
+  - "Silva, João"
+---
+# Nota
+"#;
+    fs::write(refs_dir.join("silva2024.md"), ref_content).unwrap();
+
+    let config = ServerConfig {
+        vault_path: tmp.path().to_path_buf(),
+        ..Default::default()
+    };
+    let state = AppState::new(config);
+    let app = create_app(state);
+
+    let md_input = "%%comentario%% ==realce== e citação @silva2024.";
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/pipeline/preprocess")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            serde_json::to_vec(&serde_json::json!({
+                "markdown": md_input
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    let out_md = json["markdown"].as_str().unwrap();
+
+    assert!(!out_md.contains("comentario"));
+    assert!(out_md.contains("<mark>realce</mark>"));
+    assert!(out_md.contains("SILVA, 2024") || out_md.contains("Silva, 2024"));
+}
