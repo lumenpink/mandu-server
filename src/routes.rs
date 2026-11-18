@@ -287,32 +287,11 @@ async fn references_handler(
         _ => db.list_all_references().unwrap_or_default(),
     };
 
-    let filtered =
-        if let Some(ref q) = query.q {
-            let clean = q.trim_start_matches('@').trim();
-            if clean.is_empty() {
-                refs
-            } else {
-                let candidates: Vec<String> = refs
-                    .iter()
-                    .map(|r| format!("{} {}", r.citekey, r.title))
-                    .collect();
-                let matches = mandu_core::refs::FuzzySearcher::match_candidates(clean, &candidates);
-                let mut res = Vec::new();
-                let mut used = std::collections::HashSet::new();
-                for m in matches {
-                    if let Some((idx, r)) = refs.iter().enumerate().find(|(i, r)| {
-                        !used.contains(i) && format!("{} {}", r.citekey, r.title) == m
-                    }) {
-                        used.insert(idx);
-                        res.push(r.clone());
-                    }
-                }
-                res
-            }
-        } else {
-            refs
-        };
+    let filtered = if let Some(ref q) = query.q {
+        filter_references_by_query(&refs, q)
+    } else {
+        refs
+    };
 
     let response = filtered
         .into_iter()
@@ -328,6 +307,32 @@ async fn references_handler(
         .collect();
 
     Ok(Json(response))
+}
+
+fn filter_references_by_query(refs: &[ReferenceMd], query: &str) -> Vec<ReferenceMd> {
+    let clean = query.trim_start_matches('@').trim();
+    if clean.is_empty() {
+        return refs.to_vec();
+    }
+
+    let candidates: Vec<String> = refs
+        .iter()
+        .map(|r| format!("{} {}", r.citekey, r.title))
+        .collect();
+    let matches = mandu_core::refs::FuzzySearcher::match_candidates(clean, &candidates);
+    let mut res = Vec::new();
+    let mut used = std::collections::HashSet::new();
+    for m in matches {
+        if let Some((idx, r)) = refs
+            .iter()
+            .enumerate()
+            .find(|(i, r)| !used.contains(i) && format!("{} {}", r.citekey, r.title) == m)
+        {
+            used.insert(idx);
+            res.push(r.clone());
+        }
+    }
+    res
 }
 
 async fn pipeline_preprocess_handler(
