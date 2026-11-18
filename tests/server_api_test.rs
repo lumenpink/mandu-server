@@ -293,3 +293,68 @@ authors:
     assert!(out_md.contains("<mark>realce</mark>"));
     assert!(out_md.contains("SILVA, 2024") || out_md.contains("Silva, 2024"));
 }
+
+#[tokio::test]
+async fn test_mutation_references_and_preprocess_edge_cases() {
+    let tmp = tempdir().unwrap();
+    let config = ServerConfig {
+        vault_path: tmp.path().to_path_buf(),
+        ..Default::default()
+    };
+    let state = AppState::new(config);
+    let app = create_app(state);
+
+    // 1. Busca em cofre vazio
+    let req = Request::builder()
+        .uri("/api/references?q=inexistente")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert!(json.as_array().unwrap().is_empty());
+
+    // 2. Preprocess de Markdown vazio
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/pipeline/preprocess")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            serde_json::to_vec(&serde_json::json!({
+                "markdown": ""
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["markdown"], "");
+
+    // 3. Salvar nota bibliográfica dinamicamente e verificar indexação automática
+    let note_payload = serde_json::json!({
+        "content": "---\ntitle: Dinamica\ncitekey: din2025\ncollections: [Dinamicas]\n---\n# Nota\n"
+    });
+    let req = Request::builder()
+        .method("PUT")
+        .uri("/api/notes?path=refs/din2025.md")
+        .header("content-type", "application/json")
+        .body(Body::from(serde_json::to_vec(&note_payload).unwrap()))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // Consulta nota salva na API de referências
+    let req = Request::builder()
+        .uri("/api/references?collections=Dinamicas")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 1);
+    assert_eq!(json[0]["citekey"], "din2025");
+}
