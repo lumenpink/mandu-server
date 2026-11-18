@@ -1,13 +1,13 @@
 [package]
 name = "mandu-server"
-version = "0.1.0-dev.8+20261107.282d9ed"
+version = "0.1.0-dev.12+20261108.2f31c7e"
 edition = "2024"
 license = "GPL-3.0"
 authors = ["Lúmen"]
 description = "Mandu REST API & Sync server powered by Axum"
 
 [dependencies]
-mandu-core = { version = "0.1.0-dev.368", registry = "gambi" }
+mandu-core = { path = "../mandu/crates/mandu-core", default-features = true }
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1.0", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
