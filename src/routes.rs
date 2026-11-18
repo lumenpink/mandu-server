@@ -6,7 +6,8 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use mandu_core::preview::PreviewEngine;
+use mandu_core::preview::{PreviewEngine, prepare_markdown_pipeline};
+use mandu_core::refs::ReferenceMd;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -62,6 +63,33 @@ pub struct SearchResultResponse {
 }
 
 #[derive(Deserialize)]
+pub struct ReferencesQuery {
+    pub q: Option<String>,
+    pub collections: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct ReferenceResponse {
+    pub citekey: String,
+    pub title: String,
+    pub note_path: String,
+    pub doi: Option<String>,
+    pub authors_json: Option<String>,
+    pub year: Option<i32>,
+    pub collections: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct PreprocessPayload {
+    pub markdown: String,
+}
+
+#[derive(Serialize)]
+pub struct PreprocessResponse {
+    pub markdown: String,
+}
+
+#[derive(Deserialize)]
 pub struct RenderPayload {
     pub engine: Option<String>,
     pub content: String,
@@ -104,6 +132,11 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/tree", get(tree_handler))
         .route("/api/notes", get(get_note_handler).put(save_note_handler))
         .route("/api/search", get(search_handler))
+        .route("/api/references", get(references_handler))
+        .route(
+            "/api/pipeline/preprocess",
+            post(pipeline_preprocess_handler),
+        )
         .route("/api/render/joaju", post(render_handler))
         .route("/api/ai/extract", post(ai_extract_handler))
         .with_state(state)
@@ -215,15 +248,109 @@ async fn save_note_handler(
     let processed_content = mandu_core::linter::Linter::apply_save_hooks(&payload.content, &now);
     fs::write(&full_path, processed_content).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    // Atualiza a nota no índice FTS5 in-memory
+    // Atualiza a nota no índice FTS5 in-memory e referências
     if let Ok(db) = state.db.lock() {
         let vault = mandu_core::vault::Vault::new(&state.config.vault_path);
         if let Ok(notes) = vault.scan() {
             let _ = db.index_notes_batch(&notes);
+            for note in &notes {
+                if let Some(r) = mandu_core::refs::extract_reference_from_note(note) {
+                    let _ = db.index_reference(&r);
+                }
+            }
         }
     }
 
     Ok(StatusCode::OK)
+}
+
+async fn references_handler(
+    State(state): State<AppState>,
+    Query(query): Query<ReferencesQuery>,
+) -> Result<Json<Vec<ReferenceResponse>>, StatusCode> {
+    let db = state
+        .db
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let allowed_collections: Option<Vec<String>> = query.collections.as_deref().map(|c| {
+        c.split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    });
+
+    let refs: Vec<ReferenceMd> = match allowed_collections {
+        Some(ref cols) if !cols.is_empty() => {
+            db.list_references_by_collections(cols).unwrap_or_default()
+        }
+        _ => db.list_all_references().unwrap_or_default(),
+    };
+
+    let filtered =
+        if let Some(ref q) = query.q {
+            let clean = q.trim_start_matches('@').trim();
+            if clean.is_empty() {
+                refs
+            } else {
+                let candidates: Vec<String> = refs
+                    .iter()
+                    .map(|r| format!("{} {}", r.citekey, r.title))
+                    .collect();
+                let matches = mandu_core::refs::FuzzySearcher::match_candidates(clean, &candidates);
+                let mut res = Vec::new();
+                let mut used = std::collections::HashSet::new();
+                for m in matches {
+                    if let Some((idx, r)) = refs.iter().enumerate().find(|(i, r)| {
+                        !used.contains(i) && format!("{} {}", r.citekey, r.title) == m
+                    }) {
+                        used.insert(idx);
+                        res.push(r.clone());
+                    }
+                }
+                res
+            }
+        } else {
+            refs
+        };
+
+    let response = filtered
+        .into_iter()
+        .map(|r| ReferenceResponse {
+            citekey: r.citekey,
+            title: r.title,
+            note_path: r.note_path,
+            doi: r.doi,
+            authors_json: r.authors_json,
+            year: r.year,
+            collections: r.collections,
+        })
+        .collect();
+
+    Ok(Json(response))
+}
+
+async fn pipeline_preprocess_handler(
+    State(state): State<AppState>,
+    Json(payload): Json<PreprocessPayload>,
+) -> Result<Json<PreprocessResponse>, StatusCode> {
+    let refs_map = {
+        let db = state
+            .db
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let refs = db.list_all_references().unwrap_or_default();
+        let mut map = std::collections::HashMap::new();
+        for r in refs {
+            map.insert(r.citekey.clone(), r);
+        }
+        map
+    };
+
+    let processed = prepare_markdown_pipeline(&payload.markdown, Some(&refs_map));
+    Ok(Json(PreprocessResponse {
+        markdown: processed,
+    }))
 }
 
 async fn search_handler(

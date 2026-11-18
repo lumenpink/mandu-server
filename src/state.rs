@@ -15,6 +15,11 @@ impl AppState {
         let vault = Vault::new(&config.vault_path);
         if let Ok(notes) = vault.scan() {
             let _ = db.index_notes_batch(&notes);
+            for note in &notes {
+                if let Some(r) = mandu_core::refs::extract_reference_from_note(note) {
+                    let _ = db.index_reference(&r);
+                }
+            }
         }
         Self {
             config,
