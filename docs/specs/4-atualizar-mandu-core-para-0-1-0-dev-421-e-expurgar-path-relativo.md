@@ -21,3 +21,4 @@ A versão canônica de `mandu-core` contendo as rotas e tipos de referência foi
 - Compilação validada contra sparse registry gambi sem diretórios locais.
 - Execução de testes de integração e API concluída com 100% de sucesso (9 testes aprovados).
 - Formatação e linters (`cargo fmt`, `cargo clippy`) aprovados sem advertências.
+- Ciclo DD-TDD finalizado e pronto para integracao no branch principal.
