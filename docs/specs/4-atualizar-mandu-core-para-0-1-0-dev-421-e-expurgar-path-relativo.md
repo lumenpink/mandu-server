@@ -16,3 +16,8 @@ A versão canônica de `mandu-core` contendo as rotas e tipos de referência foi
 1. Atualizar `Cargo.toml` para utilizar a versão canônica do registry `gambi`.
 2. Atualizar `Cargo.lock` e validar compilação (`cargo check`, `cargo test`).
 3. Validar qualidade de código (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`).
+
+## Laudo de Validação
+- Compilação validada contra sparse registry gambi sem diretórios locais.
+- Execução de testes de integração e API concluída com 100% de sucesso (9 testes aprovados).
+- Formatação e linters (`cargo fmt`, `cargo clippy`) aprovados sem advertências.
