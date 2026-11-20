@@ -1,6 +1,6 @@
 [package]
 name = "mandu-server"
-version = "0.1.0-dev.18+20261118.b844c30"
+version = "0.1.0-dev.19+20261118.979471e"
 edition = "2024"
 license = "GPL-3.0"
 authors = ["Lúmen"]
