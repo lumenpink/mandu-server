@@ -250,11 +250,18 @@ async fn save_note_handler(
 
     // Atualiza a nota no índice FTS5 in-memory e referências
     if let Ok(db) = state.db.lock() {
+        let cfg =
+            mandu_core::config::ManduConfig::load_hierarchical(Some(&state.config.vault_path));
+        let custom_refs_dir = cfg.references.dir.as_deref();
+
         let vault = mandu_core::vault::Vault::new(&state.config.vault_path);
         if let Ok(notes) = vault.scan() {
             let _ = db.index_notes_batch(&notes);
             for note in &notes {
-                if let Some(r) = mandu_core::refs::extract_reference_from_note(note) {
+                if let Some(r) = mandu_core::refs::extract_reference_from_note_with_custom_dir(
+                    note,
+                    custom_refs_dir,
+                ) {
                     let _ = db.index_reference(&r);
                 }
             }

@@ -361,7 +361,7 @@ async fn test_mutation_references_and_preprocess_edge_cases() {
 
 #[tokio::test]
 async fn test_references_endpoint_with_custom_references_dir() {
-    let tmp = TempDir::new().unwrap();
+    let tmp = tempdir().unwrap();
     let vault_dir = tmp.path();
 
     // 1. Criar .mandu/config.toml com pasta customizada "bibliografia"
