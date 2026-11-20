@@ -358,3 +358,50 @@ async fn test_mutation_references_and_preprocess_edge_cases() {
     assert_eq!(json.as_array().unwrap().len(), 1);
     assert_eq!(json[0]["citekey"], "din2025");
 }
+
+#[tokio::test]
+async fn test_references_endpoint_with_custom_references_dir() {
+    let tmp = TempDir::new().unwrap();
+    let vault_dir = tmp.path();
+
+    // 1. Criar .mandu/config.toml com pasta customizada "bibliografia"
+    let mandu_cfg_dir = vault_dir.join(".mandu");
+    fs::create_dir_all(&mandu_cfg_dir).unwrap();
+    fs::write(
+        mandu_cfg_dir.join("config.toml"),
+        "[references]\ndir = \"bibliografia\"\n",
+    )
+    .unwrap();
+
+    // 2. Criar nota de referência em bibliografia/olivier2024.md
+    let bib_dir = vault_dir.join("bibliografia");
+    fs::create_dir_all(&bib_dir).unwrap();
+    let content = r#"---
+title: "Teoria da Complexidade"
+ano: 2024
+autores:
+  - "Olivier, Marie"
+---
+Nota em bibliografia.
+"#;
+    fs::write(bib_dir.join("olivier2024.md"), content).unwrap();
+
+    let config = ServerConfig {
+        vault_path: vault_dir.to_path_buf(),
+        ..Default::default()
+    };
+    let state = AppState::new(config);
+    let app = create_app(state);
+
+    let req = Request::builder()
+        .uri("/api/references")
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json.as_array().unwrap().len(), 1);
+    assert_eq!(json[0]["citekey"], "olivier2024");
+    assert_eq!(json[0]["title"], "Teoria da Complexidade");
+}
