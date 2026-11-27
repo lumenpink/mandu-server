@@ -23,3 +23,7 @@ cccp check
 ## 📄 Licença
 
 Distribuído sob a licença [GPL-3.0](./LICENSE).
+
+---
+
+Feito com amor travesti por [Lumen Pink](https://lumen.pink).
